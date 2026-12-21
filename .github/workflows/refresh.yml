@@ -1,0 +1,43 @@
+name: Refresh
+
+# Every morning: redraw "Recent acquisitions" from the latest commits.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet pillow fonttools
+
+      - name: Redraw
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python design/build.py acquisitions
+
+      - name: Publish if anything changed
+        run: |
+          git add data/recent.json assets/acquisitions.svg
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh recent acquisitions"
+          git pull --rebase --quiet
+          git push

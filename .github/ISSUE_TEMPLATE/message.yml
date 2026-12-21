@@ -1,0 +1,59 @@
+name: Leave a message
+description: Write a message on the ground for the next traveller.
+title: Message
+labels: [message]
+body:
+  - type: markdown
+    attributes:
+      value: "Choose a phrase and a word. Your message appears on the profile in a minute or two, and this issue closes by itself. If you write another one later, it replaces your old one."
+  - type: dropdown
+    id: phrase
+    attributes:
+      label: Phrase
+      options:
+        - "____ ahead"
+        - "No ____ ahead"
+        - "Try ____"
+        - "Be wary of ____"
+        - "Praise the ____"
+        - "Could this be ____?"
+        - "If only I had ____..."
+        - "Visions of ____..."
+        - "Time for ____"
+        - "Behold, ____!"
+        - "Seek ____"
+        - "Still no ____..."
+    validations:
+      required: true
+  - type: dropdown
+    id: word
+    attributes:
+      label: Word
+      options:
+        - "coffee"
+        - "tests"
+        - "documentation"
+        - "refactoring"
+        - "legacy code"
+        - "merge conflict"
+        - "null"
+        - "bug"
+        - "deadline"
+        - "Friday deploy"
+        - "production"
+        - "hidden branch"
+        - "rubber duck"
+        - "Stack Overflow"
+        - "sleep"
+        - "Kotlin"
+        - "Java"
+        - "TypeScript"
+        - "Python"
+        - "fog gate"
+        - "bonfire"
+        - "the sun"
+        - "friendship"
+        - "despair"
+        - "victory"
+    validations:
+      required: true

@@ -19,4 +19,12 @@
   <a href="https://github.com/zaxa651?tab=repositories"><img src="./assets/work-storage.svg" width="49%" alt="In storage: three more repositories." /></a>
 </p>
 
+<img src="./assets/acquisitions.svg" width="100%" alt="Recent acquisitions: the latest commits, updated every morning." />
+
+<img src="./assets/messages.svg" width="100%" alt="Messages left by visitors." />
+
+<a href="https://github.com/zaxa651/zaxa651/issues/new?template=message.yml">
+  <img src="./assets/write.svg" width="100%" alt="Write a message" />
+</a>
+
 <img src="./assets/footer.svg" width="100%" alt="Thank you for visiting." />

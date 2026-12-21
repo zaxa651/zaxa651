@@ -11,7 +11,12 @@ README images load anything external.
     python build.py
 """
 import base64
+import datetime
 import io
+import json
+import os
+import sys
+import urllib.request
 from pathlib import Path
 
 from fontTools import subset
@@ -417,11 +422,141 @@ def footer():
     svg("footer.svg", w, h, "Thank you for visiting.", body)
 
 
+
+# ---------------------------------------------------------------- living parts
+
+USER = "zaxa651"
+DATA = ROOT.parent / "data"
+MESSAGE_FORM = f"https://github.com/{USER}/{USER}/issues/new?template=message.yml"
+TITLES = {  # how repositories are named on the profile
+    "Asynchroniczne-amanie-hase-Java-Spring-Boot": "Async Password Cracker",
+    "zapisy_na_wyzszych": "Course Enrollment",
+    "project_kliker": "Project Kliker",
+    "Color_nedo_hunt": "Color Nedo Hunt",
+    "ROYAL_CASINO_MOBILE_APPLICATION": "Royal Casino",
+}
+
+
+def nice_date(iso):
+    d = datetime.date.fromisoformat(iso[:10])
+    return f"{d.day} {d.strftime('%B')} {d.year}"
+
+
+def fit(s, font, size, width):
+    """Shrink `size` until `s` fits in `width`."""
+    w = measure(s, font, size)
+    return size if w <= width else round(size * width / w, 1)
+
+
+def messages_panel():
+    w = 1200
+    msgs = json.loads((DATA / "messages.json").read_text(encoding="utf-8")) if (DATA / "messages.json").exists() else []
+    cols, colw, rowh = 3, 340, 88
+    rows = max(1, -(-len(msgs) // cols))
+    h = 140 + rows * rowh + 30
+    bg = crop((0, round(1369 - 1.6 * h), 1920, 1369), (w, h), scale=1.25, quality=70)
+    items = ""
+    for i, m in enumerate(msgs):
+        x, y = 56 + (i % cols) * 380, 160 + (i // cols) * rowh
+        size = fit(m["text"], "cormI", 27, colw)
+        phase = 3 + (i * 1.7) % 4
+        items += f"""
+  <g class="in" style="animation-delay:{.4 + .15 * i:.2f}s">
+    <g filter="url(#soft)" opacity=".8">
+      <animate attributeName="opacity" values=".8;.35;.8" dur="{phase:.1f}s" repeatCount="indefinite"/>
+      {text(m["text"], x, y, size, "#FF9CC4", "cormI")}
+    </g>
+    {text(m["text"], x, y, size, "#FFF4F8", "cormI")}
+    {text(f"@{m['author']}, {nice_date(m['date'])}", x + 2, y + 28, 15, STONE, "cormI")}
+  </g>"""
+    if not msgs:
+        items = f'<g class="in d1">{text("No messages yet. Be the first to leave one.", 56, 176, 24, MIST, "cormI")}</g>'
+    body = f"""
+  <image href="{bg}" width="{w}" height="{h}" preserveAspectRatio="none"/>
+  <rect width="{w}" height="{h}" fill="{NIGHT}" opacity=".72"/>
+  {mist(0, h * .45, w, h * .55, .35, 64, seed=41)}
+  <g class="in">{text("Messages", 56, 86, 54, BONE, weight=300)}</g>
+  <g class="in d2">{text("left on the shore by visitors", 1144, 84, 20, STONE, "cormI", "end")}</g>
+  {items}"""
+    alt = "Messages left by visitors: " + "; ".join(m["text"] for m in msgs) if msgs else "No messages yet."
+    svg("messages.svg", w, h, alt, body)
+
+
+def write_button():
+    w, h = 1200, 104
+    body = f"""
+  <rect width="{w}" height="{h}" fill="{SLATE}"/>
+  <g class="in">{text("Write a message", 56, 54, 34, BONE, weight=300)}</g>
+  <g class="in d1">{text("Choose a phrase and a word. It appears above in a minute or two. You need a GitHub account.", 58, 82, 18, STONE, "cormI")}</g>
+  <rect class="grow" style="animation-delay:.8s" x="56" y="64" width="232" height="1" fill="{TIDE}"/>
+  <g filter="url(#soft)"><circle cx="1120" cy="52" r="10" fill="#FF9CC4" opacity=".7">
+    <animate attributeName="opacity" values=".7;.25;.7" dur="3.4s" repeatCount="indefinite"/></circle></g>
+  <circle cx="1120" cy="52" r="3" fill="#FFF4F8"/>"""
+    svg("write.svg", w, h, "Write a message", body)
+
+
+def github(path):
+    req = urllib.request.Request("https://api.github.com" + path, headers={
+        "Accept": "application/vnd.github+json", "User-Agent": f"{USER}-profile-build"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def recent_work(n=4):
+    repos = [r for r in github(f"/users/{USER}/repos?sort=pushed&per_page=30")
+             if r["name"].lower() != USER.lower() and not r["fork"]]
+    out = []
+    for r in repos[:n]:
+        try:
+            c = github(f"/repos/{USER}/{r['name']}/commits?per_page=1")[0]["commit"]
+            msg, date = c["message"].splitlines()[0].strip(), c["committer"]["date"]
+        except Exception:  # an empty repository has no commits
+            msg, date = "", r["pushed_at"]
+        out.append({"title": TITLES.get(r["name"], r["name"].replace("_", " ")),
+                    "lang": r["language"] or "", "date": date[:10], "msg": msg})
+    return out
+
+
+def acquisitions():
+    w = 1200
+    try:
+        rows = recent_work()
+        (DATA / "recent.json").parent.mkdir(exist_ok=True)
+        (DATA / "recent.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as e:  # offline or rate-limited: keep the last good list
+        print("GitHub API unavailable, using the saved list:", e)
+        rows = json.loads((DATA / "recent.json").read_text(encoding="utf-8"))
+    h = 130 + len(rows) * 78 + 16
+    body = f"""
+  <rect width="{w}" height="{h}" fill="{SLATE}"/>
+  <g class="in">{text("Recent acquisitions", 56, 78, 50, BONE, weight=300)}</g>
+  <g class="in d2">{text("updated every morning from GitHub", 1144, 76, 20, STONE, "cormI", "end")}</g>"""
+    for i, r in enumerate(rows):
+        y = 130 + i * 78
+        msg = r["msg"] if len(r["msg"]) <= 80 else r["msg"][:78].rstrip() + "…"
+        body += f"""
+  <g class="in" style="animation-delay:{.5 + .2 * i:.1f}s">
+    <rect x="56" y="{y}" width="1088" height="1" fill="{TIDE}"/>
+    {text(nice_date(r["date"]), 56, y + 36, 18, STONE, "cormI")}
+    {text(r["title"], 300, y + 36, 26, BONE)}
+    {text(r["lang"], 1144, y + 36, 18, STONE, "cormI", "end")}
+    {text(msg, 300, y + 62, 19, MIST, "cormI") if msg else ""}
+  </g>"""
+    svg("acquisitions.svg", w, h, "Recent acquisitions: " + "; ".join(f"{r['title']}, {nice_date(r['date'])}" for r in rows), body)
+
+
+PARTS = {
+    "header": header, "about": about, "works": lambda: (works_title(), [work(it, i) for i, it in enumerate(WORKS)]),
+    "acquisitions": acquisitions, "messages": lambda: (messages_panel(), write_button()), "footer": footer,
+}
+
+
 if __name__ == "__main__":
+    # python build.py                 -> everything
+    # python build.py messages ...    -> only the named parts
     OUT.mkdir(exist_ok=True)
-    header()
-    about()
-    works_title()
-    for i, item in enumerate(WORKS):
-        work(item, i)
-    footer()
+    for name in sys.argv[1:] or PARTS:
+        PARTS[name]()

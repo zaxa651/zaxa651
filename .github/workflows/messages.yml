@@ -1,0 +1,62 @@
+name: Messages
+
+# A visitor opens an issue with the "Leave a message" form. This records the
+# message (only if it uses the allowed phrases and words), redraws the panel,
+# and closes the issue with a reply.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: profile-build
+  cancel-in-progress: false
+
+jobs:
+  write:
+    if: contains(github.event.issue.labels.*.name, 'message')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet pillow fonttools
+
+      - name: Record the message
+        id: record
+        run: python design/messages.py "$GITHUB_EVENT_PATH"
+
+      - name: Redraw and publish
+        if: steps.record.outputs.accepted == 'true'
+        run: |
+          python design/build.py messages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/messages.json assets/messages.svg assets/write.svg
+          git commit -m "Add a visitor's message (#$NUMBER)"
+          git pull --rebase --quiet
+          git push
+
+      - name: Reply
+        if: steps.record.outputs.accepted == 'true'
+        run: |
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Your message is written on the ground. It will show on the profile in a minute or so. Thank you, traveller."
+          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed
+          gh issue lock "$NUMBER" --repo "$GITHUB_REPOSITORY"
+
+      - name: Turn away
+        if: steps.record.outputs.accepted != 'true'
+        run: |
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "This message could not be read. Please use the form and pick one phrase and one word from the lists."
+          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --reason "not planned"
