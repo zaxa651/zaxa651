@@ -1,5 +1,11 @@
 [
   {
+    "title": "pony-town-sprite-editor",
+    "lang": "JavaScript",
+    "date": "2026-12-23",
+    "msg": "Двойное нажатие на область вместо кнопки: палец правит её, нажатие мимо возвращает ходьбу"
+  },
+  {
     "title": "Foto archiv",
     "lang": "",
     "date": "2026-12-12",
@@ -16,11 +22,5 @@
     "lang": "TypeScript",
     "date": "2026-05-18",
     "msg": "Update README.md"
-  },
-  {
-    "title": "Async Password Cracker",
-    "lang": "Java",
-    "date": "2026-04-27",
-    "msg": "first commit"
   }
 ]
